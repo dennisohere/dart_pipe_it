@@ -1,0 +1,13 @@
+name: pipe_it_example
+description: Example demonstrating pipe_it with a user registration pipeline.
+publish_to: none
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  pipe_it:
+    path: ../
+
+dev_dependencies:
+  lints: ^4.0.0

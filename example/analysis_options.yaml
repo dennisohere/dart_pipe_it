@@ -1,0 +1,6 @@
+include: package:lints/recommended.yaml
+
+linter:
+  rules:
+    # print() is intentional in this CLI demo application.
+    avoid_print: false
