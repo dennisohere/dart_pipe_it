@@ -115,6 +115,61 @@ final class PipeFlow<T> {
     return this;
   }
 
+  /// Appends [pipe] only when [predicate] returns `true` for the current
+  /// context at runtime.
+  ///
+  /// The [predicate] is evaluated lazily — it runs at execution time with the
+  /// context value that has been produced by all preceding pipes, not at
+  /// pipeline construction time. When [predicate] returns `false` the pipe is
+  /// silently skipped and the context is forwarded unchanged.
+  ///
+  /// ```dart
+  /// PipeFlow<CheckoutContext>()
+  ///     .pipe(ValidateCartPipe())
+  ///     .pipeIf(
+  ///       (ctx) => ctx.couponCode != null,
+  ///       ApplyDiscountPipe(),
+  ///     )
+  ///     .pipeIf(
+  ///       (ctx) => ctx.isVipUser,
+  ///       ApplyVipBonusPipe(),
+  ///     )
+  ///     .pipe(ProcessPaymentPipe())
+  /// ```
+  PipeFlow<T> pipeIf(
+    bool Function(T context) predicate,
+    Pipe<T> pipe,
+  ) {
+    _pipes.add(_ConditionalPipe<T>(predicate, pipe));
+    return this;
+  }
+
+  /// Appends an inline function as a pipe only when [predicate] returns `true`
+  /// for the current context at runtime.
+  ///
+  /// Combines the convenience of [pipeFn] with the conditional logic of
+  /// [pipeIf]. The [predicate] is evaluated lazily at execution time.
+  ///
+  /// ```dart
+  /// final logger = Logger();
+  ///
+  /// PipeFlow<CheckoutContext>()
+  ///     .pipeFnIf(
+  ///       (ctx) => ctx.couponCode != null,
+  ///       (ctx) {
+  ///         logger.info('Applying discount…');
+  ///         return PipeResult.next(ctx.copyWith(total: ctx.total * 0.9));
+  ///       },
+  ///     )
+  /// ```
+  PipeFlow<T> pipeFnIf(
+    bool Function(T context) predicate,
+    FutureOr<PipeResult<T>> Function(T context) fn,
+  ) {
+    _pipes.add(_ConditionalPipe<T>(predicate, FunctionPipe<T>(fn)));
+    return this;
+  }
+
   /// Appends all pipes from [others] in order and returns `this` for chaining.
   ///
   /// Useful for composing pre-built groups of pipes:
@@ -183,5 +238,24 @@ final class PipeFlow<T> {
 
     onComplete?.call(result);
     return result;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Internal helpers
+// ---------------------------------------------------------------------------
+
+/// Wraps a [Pipe] with a runtime predicate. When the predicate returns `false`
+/// the delegate pipe is skipped and [PipeResult.next] is returned immediately.
+final class _ConditionalPipe<T> implements Pipe<T> {
+  final bool Function(T context) _predicate;
+  final Pipe<T> _delegate;
+
+  const _ConditionalPipe(this._predicate, this._delegate);
+
+  @override
+  FutureOr<PipeResult<T>> handle(T context) {
+    if (!_predicate(context)) return PipeResult.next(context);
+    return _delegate.handle(context);
   }
 }

@@ -530,6 +530,59 @@ final premiumPipeline = basePipeline.clone()
 
 ---
 
+## Conditional pipes
+
+Use `pipeIf()` and `pipeFnIf()` to run a pipe only when a predicate is true.
+The predicate is evaluated **lazily at runtime** with the live context at that
+point in the pipeline — not at construction time — so it can react to values
+set by earlier pipes.
+
+### `pipeIf(predicate, pipe)`
+
+```dart
+final result = await PipeFlow<CheckoutContext>()
+    .pipe(ValidateCartPipe())
+    .pipeIf(
+      (ctx) => ctx.couponCode != null,
+      ApplyDiscountPipe(),            // skipped when no coupon
+    )
+    .pipeIf(
+      (ctx) => ctx.isVipUser,
+      ApplyVipBonusPipe(),            // skipped for non-VIP users
+    )
+    .pipe(ProcessPaymentPipe())
+    .run(context);
+```
+
+### `pipeFnIf(predicate, fn)`
+
+Combines the inline convenience of `pipeFn` with conditional execution:
+
+```dart
+final logger = Logger();
+
+final result = await PipeFlow<CheckoutContext>()
+    .pipeFnIf(
+      (ctx) => ctx.couponCode != null,
+      (ctx) {
+        logger.info('Applying discount…');
+        return PipeResult.next(ctx.copyWith(total: ctx.total * 0.9));
+      },
+    )
+    .run(context);
+```
+
+**Key behaviours:**
+
+- When the predicate returns `false` the pipe is silently skipped — `isSuccess`
+  remains `true` and `isStopped` stays `false`.
+- A conditional pipe that _does_ run can still return `stop` or `fail`,
+  halting the rest of the pipeline normally.
+- Conditional pipes survive `clone()` — the cloned pipeline carries the same
+  predicates and delegates.
+
+---
+
 ## Testing
 
 Because pipes are small, isolated classes with injected dependencies, they are easy to unit-test independently:

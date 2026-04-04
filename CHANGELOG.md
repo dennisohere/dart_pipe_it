@@ -6,6 +6,26 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 0.2.0
+
+### Added
+
+- **`PipeFlow.pipeIf(predicate, pipe)`** — appends a class-based pipe that
+  only executes when `predicate(context)` returns `true` at runtime. When the
+  predicate returns `false` the pipe is skipped and the context is forwarded
+  unchanged. The predicate is evaluated lazily with the live context at that
+  point in the pipeline, not at construction time.
+
+- **`PipeFlow.pipeFnIf(predicate, fn)`** — same conditional behaviour as
+  `pipeIf` but accepts an inline function instead of a `Pipe<T>` instance,
+  consistent with the `pipeFn` pattern.
+
+- 17 new unit tests covering: predicate true/false, live-context evaluation,
+  multiple conditional pipes, skip-is-not-stop, stop/fail through a conditional
+  pipe, async conditional pipes, clone preservation, and combined usage.
+
+---
+
 ## 0.1.0
 
 _Initial MVP release._
